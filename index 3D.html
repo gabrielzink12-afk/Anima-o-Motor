@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motor Stirling de Lata - Animacao 3D</title>
+  <style>
+    :root {
+      --bg: #eef2f5;
+      --panel: #fbfcfd;
+      --ink: #20252b;
+      --muted: #66717d;
+      --line: #d9e0e7;
+      --active: #fff3c7;
+      --accent: #e64a3a;
+      --hot: #ff8a20;
+      --cool: #4da3ff;
+      --steel: #9ba4ad;
+      --latex: #e9a1b8;
+      --cap: #2f80d1;
+      --wire: #f7f9fb;
+      --rod: #3d4650;
+      --cd: #aeb9c8;
+      --focus: #ffe169;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #app {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+      width: 100%;
+      height: 100vh;
+      min-height: 520px;
+    }
+
+    #scene-wrap {
+      position: relative;
+      min-width: 0;
+      background: linear-gradient(180deg, #f8fafb 0%, #e5eaef 100%);
+    }
+
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #scene-tools {
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      max-width: calc(100% - 32px);
+      padding: 10px;
+      border: 1px solid rgba(27, 35, 43, 0.12);
+      border-radius: 8px;
+      background: rgba(251, 252, 253, 0.88);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 14px 40px rgba(42, 52, 64, 0.12);
+    }
+
+    .title-block {
+      min-width: 180px;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .title-block p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .control-stack {
+      display: grid;
+      grid-template-columns: auto minmax(120px, 150px) 42px;
+      align-items: center;
+      gap: 7px 8px;
+      min-width: 0;
+    }
+
+    button {
+      height: 36px;
+      min-width: 82px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: #26313d;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    button:hover {
+      background: #111922;
+      transform: translateY(-1px);
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      width: 150px;
+      accent-color: var(--accent);
+    }
+
+    .control-stack input[type="range"] {
+      width: 100%;
+    }
+
+    .control-value {
+      color: #2f465d;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    #load-error {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      color: #7c281f;
+      background: #fff7f4;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    #side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+      padding: 18px;
+      overflow-y: auto;
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .metric {
+      color: #2f465d;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    th,
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .phase-row {
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .phase-row.active {
+      background: var(--active);
+      color: #3e2a02;
+      font-weight: 800;
+    }
+
+    .phase-number {
+      width: 36px;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr);
+      align-items: start;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      margin-top: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 50%;
+    }
+
+    .legend-item strong {
+      color: var(--ink);
+      font-weight: 800;
+    }
+
+    .graph-card {
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    #pv-graph {
+      display: block;
+      width: 100%;
+      height: 190px;
+    }
+
+    .graph-legend {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 10px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .graph-legend span::before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+      border-radius: 3px;
+      background: currentColor;
+    }
+
+    .hot-line {
+      color: #e64a3a;
+    }
+
+    .cold-line {
+      color: #2f80d1;
+    }
+
+    .iso-line {
+      color: #6f7c89;
+    }
+
+    .marker-line {
+      color: #111922;
+    }
+
+    #component-info {
+      min-height: 116px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f6f8fa;
+    }
+
+    #component-info h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    #component-info p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .state-cell {
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      min-width: 0;
+    }
+
+    .state-cell span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .state-cell strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    @media (max-width: 900px) {
+      html,
+      body {
+        overflow: auto;
+      }
+
+      #app {
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(420px, 58vh) minmax(360px, 42vh);
+        overflow: hidden;
+      }
+
+      #side-panel {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      #scene-tools {
+        left: 10px;
+        top: 10px;
+        right: 10px;
+      }
+
+      .title-block {
+        width: 100%;
+      }
+
+      input[type="range"] {
+        width: min(42vw, 160px);
+      }
+
+      .control-stack {
+        grid-template-columns: auto minmax(110px, 1fr) 40px;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <section id="scene-wrap" aria-label="Cena 3D do motor Stirling">
+      <canvas id="scene"></canvas>
+      <div id="scene-tools">
+        <div class="title-block">
+          <h1>Motor Stirling de lata</h1>
+          <p>protótipo com vela, bombril e balão</p>
+        </div>
+        <div class="control-group">
+          <button id="play-pause" type="button">Pausar</button>
+          <div class="control-stack">
+            <label for="speed">Velocidade</label>
+            <input id="speed" type="range" min="0.15" max="1.65" value="0.72" step="0.03" />
+            <span class="control-value" id="speed-value">0.72x</span>
+            <label for="heat">Calor</label>
+            <input id="heat" type="range" min="0.35" max="1.65" value="1.00" step="0.05" />
+            <span class="control-value" id="heat-value">100%</span>
+            <label for="cold-water">Agua fria</label>
+            <input id="cold-water" type="range" min="0.05" max="1.00" value="0.75" step="0.05" />
+            <span class="control-value" id="cold-value">75%</span>
+          </div>
+        </div>
+      </div>
+      <div id="load-error">
+        Não foi possível carregar o Three.js pelo CDN. Verifique a conexão ou use uma cópia local das bibliotecas para operação totalmente offline.
+      </div>
+    </section>
+
+    <aside id="side-panel">
+      <section>
+        <div class="section-title">
+          <h2>Fase do ciclo</h2>
+          <div class="metric" id="rpm">43 RPM</div>
+        </div>
+        <table aria-label="Tabela de fases do ciclo">
+          <thead>
+            <tr>
+              <th class="phase-number">Fase</th>
+              <th>Movimento dominante</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="phase-row active" data-phase="0">
+              <td class="phase-number">1</td>
+              <td>Aquecimento / Expansão<br />bola na zona quente, ar expandindo, balão inflando</td>
+            </tr>
+            <tr class="phase-row" data-phase="1">
+              <td class="phase-number">2</td>
+              <td>Transmissão de força<br />tampinha subindo, virabrequim girando, volante acelerando</td>
+            </tr>
+            <tr class="phase-row" data-phase="2">
+              <td class="phase-number">3</td>
+              <td>Deslocamento do pistão<br />fio de nylon tracionando a bola para a zona fria</td>
+            </tr>
+            <tr class="phase-row" data-phase="3">
+              <td class="phase-number">4</td>
+              <td>Resfriamento / Contração<br />ar contraindo, balão esvaziando, tampinha descendo</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <div class="section-title">
+          <h2>Diagrama PV</h2>
+          <div class="metric" id="thermal-delta">Delta T alto</div>
+        </div>
+        <div class="graph-card">
+          <canvas id="pv-graph" width="320" height="190" aria-label="Grafico do ciclo Stirling"></canvas>
+          <div class="graph-legend">
+            <span class="hot-line">Expansao isotermica</span>
+            <span class="iso-line">Volume constante</span>
+            <span class="cold-line">Compressao isotermica</span>
+            <span class="marker-line">Estado atual</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-title">
+          <h2>Legenda</h2>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section>
+        <div class="section-title">
+          <h2>Componente selecionado</h2>
+        </div>
+        <div id="component-info">
+          <h3>Nenhum componente</h3>
+          <p>Clique em uma peça principal do motor para destacar e ver sua função no ciclo.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    (function loadLibraries() {
+      var threeUrl = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+      var orbitUrls = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/controls/OrbitControls.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/controls/OrbitControls.min.js",
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/controls/OrbitControls.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
+      ];
+
+      function loadScript(src) {
+        return new Promise(function(resolve, reject) {
+          var script = document.createElement("script");
+          script.src = src;
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = function() {
+            reject(new Error("Falha ao carregar " + src));
+          };
+          document.head.appendChild(script);
+        });
+      }
+
+      function loadOrbitControl(index) {
+        if (window.THREE && window.THREE.OrbitControls) {
+          return Promise.resolve();
+        }
+        if (index >= orbitUrls.length) {
+          return Promise.resolve();
+        }
+        return loadScript(orbitUrls[index]).catch(function() {
+          return loadOrbitControl(index + 1);
+        });
+      }
+
+      loadScript(threeUrl)
+        .then(function() {
+          return loadOrbitControl(0);
+        })
+        .then(function() {
+          if (!window.THREE) {
+            throw new Error("Three.js indisponivel");
+          }
+          initStirlingScene();
+        })
+        .catch(function(error) {
+          console.error(error);
+          document.getElementById("load-error").style.display = "flex";
+        });
+    })();
+
+    function initStirlingScene() {
+      var canvas = document.getElementById("scene");
+      var wrap = document.getElementById("scene-wrap");
+      var renderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        antialias: true,
+        alpha: false
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      var scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf4f6f8);
+
+      var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+      camera.position.set(5.2, 4.1, 7.5);
+
+      var controls = createOrbit(camera, renderer.domElement);
+      controls.target.set(0.18, 2.55, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 3.4;
+      controls.maxDistance = 11.2;
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.update();
+
+      var hemi = new THREE.AmbientLight(0xffffff, 0.72);
+      scene.add(hemi);
+
+      var key = new THREE.DirectionalLight(0xffffff, 1.1);
+      key.position.set(3.2, 6.2, 4.4);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 14;
+      scene.add(key);
+
+      var warmLight = new THREE.PointLight(0xff8d22, 1.5, 4, 2);
+      warmLight.position.set(0, 0.8, 0);
+      scene.add(warmLight);
+
+      var ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(8, 7),
+        new THREE.ShadowMaterial({ color: 0x8090a0, opacity: 0.18 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      var componentData = {
+        candle: {
+          label: "Vela",
+          role: "fonte quente",
+          color: "#ff8a20",
+          description: "A vela aquece o ar dentro da base metalica. A chama oscilante alimenta a expansao que empurra o balao para cima."
+        },
+        base: {
+          label: "Lata grande",
+          role: "base / camara de combustao",
+          color: "#9ba4ad",
+          description: "A lata maior sustenta o conjunto e concentra o calor da vela. Os furos laterais deixam entrar oxigenio para manter a chama acesa."
+        },
+        chamber: {
+          label: "Lata de 350 ml",
+          role: "camara de ar",
+          color: "#d64135",
+          description: "A lata estreita recebe o ar que alterna entre zonas quente e fria. O corpo translucido deixa ver o deslocador trabalhando por dentro."
+        },
+        coldSink: {
+          label: "Lata de atum com agua",
+          role: "fonte fria",
+          color: "#4da3ff",
+          description: "A lata de atum cortada encaixa no meio da lata de 350 ml e segura agua fria ao redor da camara, criando a zona fria que contrai o ar."
+        },
+        displacer: {
+          label: "Bola de bombril",
+          role: "pistao deslocador",
+          color: "#78828d",
+          description: "A esponja de aco nao veda a lata: ela desloca o ar entre o fundo quente e o topo frio, mantendo a defasagem do ciclo Stirling."
+        },
+        balloon: {
+          label: "Balao",
+          role: "diafragma / pistao de potencia",
+          color: "#e9a1b8",
+          description: "O latex fecha a camara e se deforma com a pressao interna. Ao inflar e esvaziar, vira o pistao de potencia do prototipo."
+        },
+        cap: {
+          label: "Tampinha",
+          role: "bocal de transmissao",
+          color: "#2f80d1",
+          description: "A tampinha colada ao balao transforma a deformacao do diafragma em movimento vertical para as hastes e para o fio central."
+        },
+        rods: {
+          label: "Hastes",
+          role: "bielas de arame",
+          color: "#3d4650",
+          description: "As duas hastes rigidas sobem a partir da tampinha e transmitem o movimento ao conjunto biela-manivela com juntas articuladas."
+        },
+        bearings: {
+          label: "Mancais",
+          role: "apoios laterais",
+          color: "#596674",
+          description: "Os suportes metalicos em L ficam presos na lata superior recortada e alinham o eixo para reduzir atrito e manter o virabrequim no topo."
+        },
+        topSupport: {
+          label: "Lata superior",
+          role: "suporte do virabrequim",
+          color: "#c5ccd4",
+          description: "A lata superior recortada serve como ponte de apoio para o eixo. E nela que o virabrequim fica alinhado acima do balao."
+        },
+        crank: {
+          label: "Virabrequim",
+          role: "manivela",
+          color: "#1f2a35",
+          description: "A manivela converte o sobe-e-desce em rotacao continua. O pino excêntrico tambem impoe a defasagem mecanica do deslocador."
+        },
+        flywheel: {
+          label: "CD",
+          role: "volante de inercia",
+          color: "#aeb9c8",
+          description: "O CD reaproveitado gira como volante, armazenando energia cinetica e suavizando os pontos mortos do mecanismo."
+        }
+      };
+
+      var legend = document.getElementById("legend");
+      Object.keys(componentData).forEach(function(keyName) {
+        var item = document.createElement("div");
+        item.className = "legend-item";
+        item.innerHTML =
+          '<span class="swatch" style="background:' + componentData[keyName].color + '"></span>' +
+          "<span><strong>" + componentData[keyName].label + "</strong> = " + componentData[keyName].role + "</span>";
+        legend.appendChild(item);
+      });
+
+      var mat = makeMaterials();
+      var selectableRoots = {};
+      var dynamic = {};
+
+      var baseH = 1.42;
+      var baseR = 1.34;
+      var chamberH = 2.22;
+      var chamberR = 0.54;
+      var chamberBottom = baseH;
+      var chamberTop = chamberBottom + chamberH;
+      var coldSinkY = chamberBottom + chamberH * 0.56;
+      var coldSinkR = 0.88;
+      var coldSinkH = 0.34;
+      var shaftY = chamberTop + 0.82;
+      var shaftX = 1.34;
+      var crankRadius = 0.23;
+      var capBaseY = chamberTop + 0.26;
+      var capAmplitude = 0.22;
+      var displacerCenter = chamberBottom + chamberH * 0.5;
+      var displacerAmplitude = 0.66;
+
+      var engine = new THREE.Group();
+      engine.position.set(-0.45, 0, 0);
+      scene.add(engine);
+
+      function register(root, keyName) {
+        selectableRoots[keyName] = root;
+        root.userData.componentKey = keyName;
+        root.traverse(function(obj) {
+          obj.userData.componentKey = keyName;
+          obj.userData.componentRoot = root;
+        });
+      }
+
+      var baseGroup = buildBase();
+      engine.add(baseGroup);
+      register(baseGroup, "base");
+
+      var candleGroup = buildCandle();
+      engine.add(candleGroup);
+      register(candleGroup, "candle");
+
+      var chamberGroup = buildChamber();
+      engine.add(chamberGroup);
+      register(chamberGroup, "chamber");
+
+      var coldSinkGroup = buildColdSink();
+      engine.add(coldSinkGroup);
+      register(coldSinkGroup, "coldSink");
+
+      var displacerGroup = buildDisplacer();
+      engine.add(displacerGroup);
+      register(displacerGroup, "displacer");
+
+      var balloonGroup = buildBalloon();
+      engine.add(balloonGroup);
+      register(balloonGroup, "balloon");
+
+      var capGroup = buildCap();
+      engine.add(capGroup);
+      register(capGroup, "cap");
+
+      var rodsGroup = new THREE.Group();
+      engine.add(rodsGroup);
+      register(rodsGroup, "rods");
+      dynamic.verticalRods = [
+        addDynamicRod(rodsGroup, 0.024, mat.rod),
+        addDynamicRod(rodsGroup, 0.024, mat.rod)
+      ];
+      dynamic.verticalRodHits = [
+        addHitRod(rodsGroup, "rods", rodsGroup, 0.085),
+        addHitRod(rodsGroup, "rods", rodsGroup, 0.085)
+      ];
+      dynamic.connectingRods = [
+        addDynamicRod(rodsGroup, 0.02, mat.rod),
+        addDynamicRod(rodsGroup, 0.02, mat.rod)
+      ];
+      dynamic.connectingRodHits = [
+        addHitRod(rodsGroup, "rods", rodsGroup, 0.075),
+        addHitRod(rodsGroup, "rods", rodsGroup, 0.075)
+      ];
+      dynamic.yokeBar = addDynamicRod(rodsGroup, 0.018, mat.rod);
+      dynamic.yokeHit = addHitRod(rodsGroup, "rods", rodsGroup, 0.07);
+      dynamic.jointSpheres = [-0.24, 0.24, -0.24, 0.24].map(function() {
+        var joint = new THREE.Mesh(new THREE.SphereGeometry(0.055, 18, 12), mat.rodJoint);
+        joint.castShadow = true;
+        joint.userData.componentKey = "rods";
+        joint.userData.componentRoot = rodsGroup;
+        rodsGroup.add(joint);
+        return joint;
+      });
+
+      var bearingsGroup = buildBearings();
+      engine.add(bearingsGroup);
+      register(bearingsGroup, "bearings");
+
+      var topSupportGroup = buildTopSupport();
+      engine.add(topSupportGroup);
+      register(topSupportGroup, "topSupport");
+
+      var crankGroup = new THREE.Group();
+      engine.add(crankGroup);
+      register(crankGroup, "crank");
+      dynamic.axle = addDynamicRod(crankGroup, 0.045, mat.crank);
+      dynamic.crankArm = addDynamicRod(crankGroup, 0.032, mat.crank);
+      dynamic.crankPin = addDynamicRod(crankGroup, 0.035, mat.crank);
+      dynamic.crankCounter = addDynamicRod(crankGroup, 0.026, mat.crankLight);
+      dynamic.axleHit = addHitRod(crankGroup, "crank", crankGroup, 0.12);
+      dynamic.crankArmHit = addHitRod(crankGroup, "crank", crankGroup, 0.095);
+      dynamic.crankPinHit = addHitRod(crankGroup, "crank", crankGroup, 0.095);
+      dynamic.crankCounterHit = addHitRod(crankGroup, "crank", crankGroup, 0.08);
+
+      var flywheelGroup = buildFlywheel();
+      engine.add(flywheelGroup);
+      register(flywheelGroup, "flywheel");
+
+      dynamic.nylon = addDynamicRod(engine, 0.007, mat.nylon);
+      dynamic.nylon.userData.componentKey = "cap";
+
+      var airGroup = buildAirColumn();
+      engine.add(airGroup);
+
+      var highlight = new THREE.BoxHelper(new THREE.Group(), 0xffe169);
+      highlight.visible = false;
+      scene.add(highlight);
+
+      var raycaster = new THREE.Raycaster();
+      var pointer = new THREE.Vector2();
+      var selectedRoot = null;
+
+      var clock = new THREE.Clock();
+      var theta = 0.15;
+      var playing = true;
+      var speed = parseFloat(document.getElementById("speed").value);
+      var heatLevel = parseFloat(document.getElementById("heat").value);
+      var coldLevel = parseFloat(document.getElementById("cold-water").value);
+      var compactCamera = null;
+
+      var playButton = document.getElementById("play-pause");
+      var speedInput = document.getElementById("speed");
+      var heatInput = document.getElementById("heat");
+      var coldInput = document.getElementById("cold-water");
+      var speedValue = document.getElementById("speed-value");
+      var heatValue = document.getElementById("heat-value");
+      var coldValue = document.getElementById("cold-value");
+      var rpmEl = document.getElementById("rpm");
+      var thermalDeltaEl = document.getElementById("thermal-delta");
+      var pvCanvas = document.getElementById("pv-graph");
+      var pvCtx = pvCanvas.getContext("2d");
+      var phaseRows = Array.prototype.slice.call(document.querySelectorAll(".phase-row"));
+      var componentInfo = document.getElementById("component-info");
+
+      playButton.addEventListener("click", function() {
+        playing = !playing;
+        playButton.textContent = playing ? "Pausar" : "Play";
+      });
+
+      speedInput.addEventListener("input", function(event) {
+        speed = parseFloat(event.target.value);
+        updateRpm();
+      });
+
+      heatInput.addEventListener("input", function(event) {
+        heatLevel = parseFloat(event.target.value);
+        updateRpm();
+      });
+
+      coldInput.addEventListener("input", function(event) {
+        coldLevel = parseFloat(event.target.value);
+        updateRpm();
+      });
+
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      window.addEventListener("resize", resize);
+
+      resize();
+      updateRpm();
+      animate();
+
+      function makeMaterials() {
+        return {
+          base: new THREE.MeshStandardMaterial({
+            color: 0xb5bec7,
+            metalness: 0.82,
+            roughness: 0.27,
+            transparent: true,
+            opacity: 0.62,
+            side: THREE.DoubleSide
+          }),
+          baseEdge: new THREE.MeshStandardMaterial({ color: 0xd9dee4, metalness: 0.9, roughness: 0.22 }),
+          hole: new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.8 }),
+          wax: new THREE.MeshStandardMaterial({ color: 0xf5ead7, roughness: 0.55 }),
+          wick: new THREE.MeshStandardMaterial({ color: 0x1b1715, roughness: 0.8 }),
+          flameOuter: new THREE.MeshBasicMaterial({ color: 0xff7c1d, transparent: true, opacity: 0.72, depthWrite: false }),
+          flameInner: new THREE.MeshBasicMaterial({ color: 0xfff2a7, transparent: true, opacity: 0.9, depthWrite: false }),
+          chamber: new THREE.MeshStandardMaterial({
+            color: 0xd64135,
+            metalness: 0.56,
+            roughness: 0.24,
+            transparent: true,
+            opacity: 0.48,
+            side: THREE.DoubleSide
+          }),
+          chamberSilver: new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.86, roughness: 0.2 }),
+          chamberBand: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.4, transparent: true, opacity: 0.72 }),
+          tunaCan: new THREE.MeshStandardMaterial({ color: 0xc4ccd4, metalness: 0.86, roughness: 0.24, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+          tunaRim: new THREE.MeshStandardMaterial({ color: 0xe1e6eb, metalness: 0.9, roughness: 0.18 }),
+          coldWater: new THREE.MeshPhysicalMaterial({
+            color: 0x56b7ff,
+            metalness: 0,
+            roughness: 0.05,
+            transparent: true,
+            opacity: 0.52,
+            transmission: 0.25,
+            clearcoat: 0.4,
+            side: THREE.DoubleSide
+          }),
+          waterLine: new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+          coldMist: new THREE.MeshBasicMaterial({ color: 0x8bd6ff, transparent: true, opacity: 0.12, depthWrite: false }),
+          steelWoolCore: new THREE.MeshStandardMaterial({ color: 0x7b858f, metalness: 0.75, roughness: 0.68, transparent: true, opacity: 0.5 }),
+          steelWool: new THREE.MeshStandardMaterial({ color: 0xb9c1c8, metalness: 0.92, roughness: 0.38 }),
+          balloon: new THREE.MeshStandardMaterial({ color: 0xe9a1b8, roughness: 0.68, metalness: 0.02, transparent: true, opacity: 0.9 }),
+          balloonRim: new THREE.MeshStandardMaterial({ color: 0xc86d8a, roughness: 0.62 }),
+          cap: new THREE.MeshStandardMaterial({ color: 0x2f80d1, roughness: 0.38, metalness: 0.08 }),
+          capTop: new THREE.MeshStandardMaterial({ color: 0x69aee8, roughness: 0.35, metalness: 0.08 }),
+          nylon: new THREE.MeshStandardMaterial({ color: 0xf7f9fb, roughness: 0.28, transparent: true, opacity: 0.88 }),
+          rod: new THREE.MeshStandardMaterial({ color: 0x3d4650, metalness: 0.74, roughness: 0.26 }),
+          rodJoint: new THREE.MeshStandardMaterial({ color: 0x222a33, metalness: 0.86, roughness: 0.22 }),
+          bearing: new THREE.MeshStandardMaterial({ color: 0x596674, metalness: 0.84, roughness: 0.24 }),
+          screw: new THREE.MeshStandardMaterial({ color: 0x202833, metalness: 0.8, roughness: 0.25 }),
+          crank: new THREE.MeshStandardMaterial({ color: 0x1f2a35, metalness: 0.86, roughness: 0.2 }),
+          crankLight: new THREE.MeshStandardMaterial({ color: 0x758291, metalness: 0.78, roughness: 0.24 }),
+          cd: new THREE.MeshStandardMaterial({ color: 0xaeb9c8, metalness: 0.82, roughness: 0.18, side: THREE.DoubleSide }),
+          cdColorA: new THREE.MeshBasicMaterial({ color: 0x77d7ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide }),
+          cdColorB: new THREE.MeshBasicMaterial({ color: 0xff82d0, transparent: true, opacity: 0.24, side: THREE.DoubleSide }),
+          cdColorC: new THREE.MeshBasicMaterial({ color: 0xffe66b, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
+          hit: new THREE.MeshBasicMaterial({ color: 0xffff00, transparent: true, opacity: 0.001, depthWrite: false }),
+          hotAir: new THREE.MeshBasicMaterial({ color: 0xff9d34, transparent: true, opacity: 0.12, depthWrite: false }),
+          coolAir: new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.08, depthWrite: false }),
+          heatGlow: new THREE.MeshBasicMaterial({ color: 0xff6b1f, transparent: true, opacity: 0.18, depthWrite: false })
+        };
+      }
+
+      function buildBase() {
+        var group = new THREE.Group();
+        var wall = new THREE.Mesh(new THREE.CylinderGeometry(baseR, baseR, baseH, 96, 1, true), mat.base);
+        wall.position.y = baseH / 2;
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        group.add(wall);
+
+        addTorus(group, baseR, 0.035, baseH, mat.baseEdge);
+        addTorus(group, baseR, 0.035, 0.02, mat.baseEdge);
+        addTorus(group, baseR * 0.92, 0.016, baseH - 0.12, mat.baseEdge);
+
+        var floor = new THREE.Mesh(new THREE.CylinderGeometry(baseR * 0.95, baseR * 0.95, 0.035, 96), mat.baseEdge);
+        floor.position.y = 0.02;
+        floor.receiveShadow = true;
+        group.add(floor);
+
+        [0.34, 0.58, 0.82].forEach(function(y, ringIndex) {
+          for (var i = 0; i < 12; i += 1) {
+            var angle = (i / 12) * Math.PI * 2 + ringIndex * 0.13;
+            var hole = new THREE.Mesh(new THREE.CircleGeometry(0.065, 24), mat.hole);
+            hole.position.set(Math.cos(angle) * (baseR + 0.004), y, Math.sin(angle) * (baseR + 0.004));
+            hole.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 0, 1),
+              new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).normalize()
+            );
+            group.add(hole);
+          }
+        });
+
+        return group;
+      }
+
+      function buildCandle() {
+        var group = new THREE.Group();
+        var wax = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.44, 36), mat.wax);
+        wax.position.y = 0.25;
+        wax.castShadow = true;
+        group.add(wax);
+
+        var top = new THREE.Mesh(new THREE.CylinderGeometry(0.181, 0.181, 0.012, 36), mat.wax);
+        top.position.y = 0.475;
+        group.add(top);
+
+        var wick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 12), mat.wick);
+        wick.position.y = 0.57;
+        group.add(wick);
+
+        var flame = new THREE.Group();
+        var outer = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 30), mat.flameOuter);
+        outer.position.y = 0.83;
+        var inner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 24), mat.flameInner);
+        inner.position.y = 0.8;
+        flame.add(outer, inner);
+        group.add(flame);
+        dynamic.flame = flame;
+        dynamic.flameOuter = outer;
+        dynamic.flameInner = inner;
+        return group;
+      }
+
+      function buildChamber() {
+        var group = new THREE.Group();
+        var wall = new THREE.Mesh(new THREE.CylinderGeometry(chamberR, chamberR, chamberH, 96, 1, true), mat.chamber);
+        wall.position.y = chamberBottom + chamberH / 2;
+        wall.castShadow = true;
+        group.add(wall);
+
+        var bottom = new THREE.Mesh(new THREE.CylinderGeometry(chamberR * 0.98, chamberR * 0.98, 0.055, 96), mat.chamberSilver);
+        bottom.position.y = chamberBottom + 0.015;
+        bottom.castShadow = true;
+        group.add(bottom);
+
+        addTorus(group, chamberR, 0.028, chamberBottom, mat.chamberSilver);
+        addTorus(group, chamberR, 0.028, chamberTop, mat.chamberSilver);
+        addTorus(group, chamberR * 1.01, 0.012, chamberBottom + 0.42, mat.chamberBand);
+        addTorus(group, chamberR * 1.01, 0.012, chamberTop - 0.42, mat.chamberBand);
+
+        var seam = new THREE.Mesh(new THREE.BoxGeometry(0.015, chamberH * 0.88, 0.018), mat.chamberSilver);
+        seam.position.set(chamberR + 0.01, chamberBottom + chamberH / 2, 0);
+        group.add(seam);
+        return group;
+      }
+
+      function buildColdSink() {
+        var group = new THREE.Group();
+        var wall = new THREE.Mesh(new THREE.CylinderGeometry(coldSinkR, coldSinkR, coldSinkH, 96, 1, true), mat.tunaCan);
+        wall.position.y = coldSinkY;
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        group.add(wall);
+
+        addTorus(group, coldSinkR, 0.022, coldSinkY + coldSinkH / 2, mat.tunaRim);
+        addTorus(group, coldSinkR, 0.018, coldSinkY - coldSinkH / 2, mat.tunaRim);
+        addTorus(group, chamberR * 1.08, 0.014, coldSinkY + coldSinkH / 2 + 0.002, mat.tunaRim);
+        addTorus(group, chamberR * 1.08, 0.012, coldSinkY - coldSinkH / 2 + 0.002, mat.tunaRim);
+
+        var surface = new THREE.Mesh(new THREE.RingGeometry(chamberR * 1.1, coldSinkR * 0.9, 96, 2), mat.coldWater);
+        surface.rotation.x = -Math.PI / 2;
+        surface.position.y = coldSinkY + 0.07;
+        surface.receiveShadow = true;
+        group.add(surface);
+
+        var waterLine = new THREE.Mesh(new THREE.TorusGeometry(coldSinkR * 0.9, 0.01, 10, 96), mat.waterLine);
+        waterLine.rotation.x = Math.PI / 2;
+        waterLine.position.y = surface.position.y + 0.004;
+        group.add(waterLine);
+
+        var innerWaterLine = new THREE.Mesh(new THREE.TorusGeometry(chamberR * 1.1, 0.006, 10, 96), mat.waterLine);
+        innerWaterLine.rotation.x = Math.PI / 2;
+        innerWaterLine.position.y = surface.position.y + 0.005;
+        group.add(innerWaterLine);
+
+        var mist = new THREE.Mesh(new THREE.CylinderGeometry(coldSinkR * 0.86, coldSinkR * 0.86, 0.5, 64, 1, true), mat.coldMist);
+        mist.position.y = coldSinkY + 0.03;
+        group.add(mist);
+
+        dynamic.coldWaterSurface = surface;
+        dynamic.coldWaterLine = waterLine;
+        dynamic.innerWaterLine = innerWaterLine;
+        dynamic.coldMist = mist;
+        return group;
+      }
+
+      function buildDisplacer() {
+        var group = new THREE.Group();
+        var core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 3), mat.steelWoolCore);
+        core.castShadow = true;
+        group.add(core);
+
+        for (var i = 0; i < 28; i += 1) {
+          var loop = new THREE.Mesh(new THREE.TorusGeometry(0.27 + Math.random() * 0.08, 0.006, 8, 58), mat.steelWool);
+          loop.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+          loop.scale.set(1, 0.68 + Math.random() * 0.62, 1);
+          group.add(loop);
+        }
+        return group;
+      }
+
+      function buildBalloon() {
+        var group = new THREE.Group();
+        var membrane = new THREE.Mesh(new THREE.SphereGeometry(0.58, 64, 24), mat.balloon);
+        membrane.scale.set(1, 0.105, 1);
+        membrane.castShadow = true;
+        group.add(membrane);
+        addTorus(group, chamberR * 1.03, 0.025, 0, mat.balloonRim);
+        dynamic.balloonMembrane = membrane;
+        dynamic.balloonRim = group.children[1];
+        return group;
+      }
+
+      function buildCap() {
+        var group = new THREE.Group();
+        var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.28, 48), mat.cap);
+        cap.castShadow = true;
+        group.add(cap);
+
+        var top = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.168, 0.018, 48), mat.capTop);
+        top.position.y = 0.15;
+        group.add(top);
+
+        addTorus(group, 0.245, 0.012, -0.14, mat.capTop);
+        addTorus(group, 0.17, 0.01, 0.14, mat.capTop);
+        return group;
+      }
+
+      function buildBearings() {
+        var group = new THREE.Group();
+        var sideX = chamberR + 0.1;
+        [-0.34, 0.34].forEach(function(z) {
+          var plate = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.95, 0.17), mat.bearing);
+          plate.position.set(sideX, shaftY - 0.22, z);
+          plate.castShadow = true;
+          group.add(plate);
+
+          var arm = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 0.15), mat.bearing);
+          arm.position.set(sideX + 0.31, shaftY, z);
+          arm.castShadow = true;
+          group.add(arm);
+
+          var bushing = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 30), mat.bearing);
+          bushing.rotation.z = Math.PI / 2;
+          bushing.position.set(sideX + 0.65, shaftY, z);
+          bushing.castShadow = true;
+          group.add(bushing);
+
+          [-0.16, 0.16].forEach(function(offsetY) {
+            var screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 18), mat.screw);
+            screw.rotation.z = Math.PI / 2;
+            screw.position.set(sideX - 0.033, shaftY - 0.22 + offsetY, z);
+            group.add(screw);
+          });
+        });
+        return group;
+      }
+
+      function buildTopSupport() {
+        var group = new THREE.Group();
+        var collarY = shaftY - 0.3;
+        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.26, 96, 1, true), mat.tunaCan);
+        collar.position.y = collarY;
+        collar.castShadow = true;
+        group.add(collar);
+
+        addTorus(group, 0.72, 0.018, collarY + 0.13, mat.tunaRim);
+        addTorus(group, 0.72, 0.014, collarY - 0.13, mat.tunaRim);
+        addTorus(group, chamberR * 0.98, 0.01, collarY + 0.13, mat.tunaRim);
+
+        [-0.38, 0.38].forEach(function(z) {
+          var upright = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 0.18), mat.tunaRim);
+          upright.position.set(chamberR + 0.12, shaftY - 0.23, z);
+          upright.castShadow = true;
+          group.add(upright);
+
+          var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.16), mat.tunaRim);
+          bridge.position.set(chamberR + 0.52, shaftY, z);
+          bridge.castShadow = true;
+          group.add(bridge);
+
+          var cutEdge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.16), mat.bearing);
+          cutEdge.position.set(chamberR + 0.18, collarY + 0.14, z);
+          group.add(cutEdge);
+        });
+
+        return group;
+      }
+
+      function buildFlywheel() {
+        var group = new THREE.Group();
+        group.position.set(2.42, shaftY, 0);
+
+        var cd = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.78, 96, 2), mat.cd);
+        cd.rotation.y = Math.PI / 2;
+        cd.castShadow = true;
+        group.add(cd);
+
+        var colors = [mat.cdColorA, mat.cdColorB, mat.cdColorC, mat.cdColorA, mat.cdColorB, mat.cdColorC];
+        for (var i = 0; i < colors.length; i += 1) {
+          var arc = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.76, 48, 1, i * Math.PI / 3, Math.PI / 5), colors[i]);
+          arc.rotation.y = Math.PI / 2;
+          arc.position.x = 0.006 + i * 0.0006;
+          group.add(arc);
+        }
+
+        var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 36), mat.crankLight);
+        hub.rotation.z = Math.PI / 2;
+        hub.castShadow = true;
+        group.add(hub);
+
+        var shine = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.49, 96), mat.cdColorA);
+        shine.rotation.y = Math.PI / 2;
+        shine.position.x = 0.01;
+        group.add(shine);
+
+        return group;
+      }
+
+      function buildAirColumn() {
+        var group = new THREE.Group();
+        var hot = new THREE.Mesh(new THREE.CylinderGeometry(chamberR * 0.86, chamberR * 0.86, chamberH * 0.5, 48, 1, true), mat.hotAir);
+        hot.position.y = chamberBottom + chamberH * 0.25;
+        var cool = new THREE.Mesh(new THREE.CylinderGeometry(chamberR * 0.83, chamberR * 0.83, chamberH * 0.42, 48, 1, true), mat.coolAir);
+        cool.position.y = chamberTop - chamberH * 0.22;
+        var glow = new THREE.Mesh(new THREE.CylinderGeometry(chamberR * 0.82, chamberR * 0.5, 0.38, 48, 1, true), mat.heatGlow);
+        glow.position.y = chamberBottom + 0.22;
+        group.add(hot, cool, glow);
+        dynamic.hotAir = hot;
+        dynamic.coolAir = cool;
+        dynamic.heatGlow = glow;
+        return group;
+      }
+
+      function addTorus(group, radius, tube, y, material) {
+        var torus = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 16, 96), material);
+        torus.rotation.x = Math.PI / 2;
+        torus.position.y = y;
+        torus.castShadow = true;
+        group.add(torus);
+        return torus;
+      }
+
+      function addDynamicRod(parent, radius, material) {
+        var rod = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 16), material);
+        rod.castShadow = true;
+        if (parent.userData.componentKey) {
+          rod.userData.componentKey = parent.userData.componentKey;
+          rod.userData.componentRoot = parent;
+        }
+        parent.add(rod);
+        return rod;
+      }
+
+      function addHitRod(parent, keyName, root, radius) {
+        var rod = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 1, 12), mat.hit);
+        rod.castShadow = false;
+        rod.userData.componentKey = keyName;
+        rod.userData.componentRoot = root;
+        parent.add(rod);
+        return rod;
+      }
+
+      function updateRod(mesh, start, end) {
+        var direction = new THREE.Vector3().subVectors(end, start);
+        var length = Math.max(direction.length(), 0.0001);
+        var midpoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+        mesh.position.copy(midpoint);
+        mesh.scale.set(1, length, 1);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+      }
+
+      function createOrbit(cameraObj, element) {
+        if (THREE.OrbitControls) {
+          return new THREE.OrbitControls(cameraObj, element);
+        }
+        return new SimpleOrbitControls(cameraObj, element);
+      }
+
+      function SimpleOrbitControls(cameraObj, element) {
+        this.target = new THREE.Vector3();
+        this.enableDamping = true;
+        this.dampingFactor = 0.08;
+        this.minDistance = 3.4;
+        this.maxDistance = 9.5;
+        this.maxPolarAngle = Math.PI * 0.49;
+        var self = this;
+        var spherical = new THREE.Spherical().setFromVector3(cameraObj.position.clone().sub(self.target));
+        var dragging = false;
+        var last = new THREE.Vector2();
+        var deltaTheta = 0;
+        var deltaPhi = 0;
+
+        element.addEventListener("pointerdown", function(event) {
+          dragging = true;
+          last.set(event.clientX, event.clientY);
+          element.setPointerCapture(event.pointerId);
+        });
+        element.addEventListener("pointermove", function(event) {
+          if (!dragging) return;
+          deltaTheta -= (event.clientX - last.x) * 0.006;
+          deltaPhi -= (event.clientY - last.y) * 0.006;
+          last.set(event.clientX, event.clientY);
+        });
+        element.addEventListener("pointerup", function(event) {
+          dragging = false;
+          try {
+            element.releasePointerCapture(event.pointerId);
+          } catch (ignore) {}
+        });
+        element.addEventListener("wheel", function(event) {
+          event.preventDefault();
+          spherical.radius = THREE.MathUtils.clamp(spherical.radius + event.deltaY * 0.004, self.minDistance, self.maxDistance);
+        }, { passive: false });
+
+        this.update = function() {
+          spherical.theta += deltaTheta;
+          spherical.phi = THREE.MathUtils.clamp(spherical.phi + deltaPhi, 0.24, self.maxPolarAngle);
+          deltaTheta *= self.enableDamping ? 1 - self.dampingFactor : 0;
+          deltaPhi *= self.enableDamping ? 1 - self.dampingFactor : 0;
+          cameraObj.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(self.target));
+          cameraObj.lookAt(self.target);
+        };
+      }
+
+      function onPointerDown(event) {
+        var rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        var hits = raycaster.intersectObjects(engine.children, true);
+        var priority = {
+          candle: 8,
+          displacer: 8,
+          balloon: 8,
+          cap: 8,
+          rods: 7,
+          crank: 7,
+          flywheel: 7,
+          bearings: 6,
+          coldSink: 6,
+          topSupport: 6,
+          chamber: 3,
+          base: 2
+        };
+        var selectableHits = hits.filter(function(item) {
+          return item.object.userData.componentKey;
+        });
+        selectableHits.sort(function(a, b) {
+          var keyA = a.object.userData.componentKey;
+          var keyB = b.object.userData.componentKey;
+          return (priority[keyB] || 0) - (priority[keyA] || 0) || a.distance - b.distance;
+        });
+        var hit = selectableHits[0];
+
+        if (!hit) {
+          return;
+        }
+
+        var keyName = hit.object.userData.componentKey;
+        selectedRoot = selectableRoots[keyName] || hit.object.userData.componentRoot || hit.object;
+        highlight.visible = true;
+        highlight.setFromObject(selectedRoot);
+        showComponentInfo(keyName);
+      }
+
+      function showComponentInfo(keyName) {
+        var data = componentData[keyName];
+        if (!data) return;
+        componentInfo.innerHTML = "<h3>" + data.label + "</h3><p>" + data.description + "</p>";
+      }
+
+      function resize() {
+        var rect = wrap.getBoundingClientRect();
+        var width = Math.max(rect.width, 1);
+        var height = Math.max(rect.height, 1);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        applyCameraPreset(width);
+      }
+
+      function applyCameraPreset(width) {
+        var compact = width < 640;
+        if (compactCamera === compact) {
+          return;
+        }
+        compactCamera = compact;
+        if (compact) {
+          camera.position.set(6.35, 4.3, 10.7);
+          controls.target.set(0.28, 2.42, 0);
+          controls.minDistance = 5.2;
+          controls.maxDistance = 14.5;
+        } else {
+          camera.position.set(5.2, 4.1, 7.5);
+          controls.target.set(0.18, 2.55, 0);
+          controls.minDistance = 3.4;
+          controls.maxDistance = 11.2;
+        }
+        controls.update();
+      }
+
+      function updateRpm() {
+        var contrast = getThermalContrast();
+        var rpm = Math.round(speed * 60 * (0.42 + contrast * 0.72));
+        rpmEl.textContent = rpm + " RPM";
+        speedValue.textContent = speed.toFixed(2) + "x";
+        heatValue.textContent = Math.round(heatLevel * 100) + "%";
+        coldValue.textContent = Math.round(coldLevel * 100) + "%";
+        if (contrast > 0.92) {
+          thermalDeltaEl.textContent = "Delta T alto";
+        } else if (contrast > 0.58) {
+          thermalDeltaEl.textContent = "Delta T medio";
+        } else {
+          thermalDeltaEl.textContent = "Delta T baixo";
+        }
+      }
+
+      function getThermalContrast() {
+        return THREE.MathUtils.clamp((heatLevel * 0.68) + (coldLevel * 0.5) - 0.18, 0.12, 1.55);
+      }
+
+      function getPhase(angle) {
+        var normalized = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        var shifted = (normalized + Math.PI / 4) % (Math.PI * 2);
+        return Math.floor(shifted / (Math.PI / 2));
+      }
+
+      function setPhase(index) {
+        phaseRows.forEach(function(row) {
+          row.classList.toggle("active", Number(row.dataset.phase) === index);
+        });
+      }
+
+      function drawPvGraph(angle, contrast) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = Math.max(Math.floor(pvCanvas.clientWidth || 320), 260);
+        var height = 190;
+        if (pvCanvas.width !== Math.floor(width * dpr) || pvCanvas.height !== Math.floor(height * dpr)) {
+          pvCanvas.width = Math.floor(width * dpr);
+          pvCanvas.height = Math.floor(height * dpr);
+        }
+        pvCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pvCtx.clearRect(0, 0, width, height);
+
+        var padL = 34;
+        var padR = 14;
+        var padT = 16;
+        var padB = 28;
+        var vMin = 0.34;
+        var vMax = 0.92;
+        var hotT = 1.02 + heatLevel * 0.32;
+        var coldT = 0.62 - coldLevel * 0.16;
+        var pMin = coldT / vMax * 0.78;
+        var pMax = hotT / vMin * 1.08;
+
+        function xFor(v) {
+          return padL + (v - vMin) / (vMax - vMin) * (width - padL - padR);
+        }
+
+        function yFor(p) {
+          return height - padB - (p - pMin) / (pMax - pMin) * (height - padT - padB);
+        }
+
+        function pressureHot(v) {
+          return hotT / v;
+        }
+
+        function pressureCold(v) {
+          return coldT / v;
+        }
+
+        function drawAxes() {
+          pvCtx.strokeStyle = "#cfd7df";
+          pvCtx.lineWidth = 1;
+          pvCtx.beginPath();
+          pvCtx.moveTo(padL, padT);
+          pvCtx.lineTo(padL, height - padB);
+          pvCtx.lineTo(width - padR, height - padB);
+          pvCtx.stroke();
+
+          pvCtx.fillStyle = "#66717d";
+          pvCtx.font = "700 11px system-ui, sans-serif";
+          pvCtx.fillText("P", 11, padT + 7);
+          pvCtx.fillText("V", width - 22, height - 8);
+        }
+
+        function drawCurve(fn, fromV, toV, color, dashed) {
+          pvCtx.save();
+          pvCtx.strokeStyle = color;
+          pvCtx.lineWidth = 2.5;
+          if (dashed) pvCtx.setLineDash([5, 4]);
+          pvCtx.beginPath();
+          for (var i = 0; i <= 42; i += 1) {
+            var t = i / 42;
+            var v = fromV + (toV - fromV) * t;
+            var x = xFor(v);
+            var y = yFor(fn(v));
+            if (i === 0) pvCtx.moveTo(x, y);
+            else pvCtx.lineTo(x, y);
+          }
+          pvCtx.stroke();
+          pvCtx.restore();
+        }
+
+        function drawIso(v, pA, pB) {
+          pvCtx.save();
+          pvCtx.strokeStyle = "#6f7c89";
+          pvCtx.lineWidth = 2;
+          pvCtx.setLineDash([4, 5]);
+          pvCtx.beginPath();
+          pvCtx.moveTo(xFor(v), yFor(pA));
+          pvCtx.lineTo(xFor(v), yFor(pB));
+          pvCtx.stroke();
+          pvCtx.restore();
+        }
+
+        drawAxes();
+        drawCurve(pressureHot, vMin, vMax, "#e64a3a", false);
+        drawIso(vMax, pressureHot(vMax), pressureCold(vMax));
+        drawCurve(pressureCold, vMax, vMin, "#2f80d1", false);
+        drawIso(vMin, pressureCold(vMin), pressureHot(vMin));
+
+        var normalized = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        var s = normalized / (Math.PI * 2);
+        var vNow;
+        var pNow;
+        if (s < 0.25) {
+          vNow = vMin + (vMax - vMin) * (s / 0.25);
+          pNow = pressureHot(vNow);
+        } else if (s < 0.5) {
+          vNow = vMax;
+          var coolT = (s - 0.25) / 0.25;
+          pNow = pressureHot(vMax) + (pressureCold(vMax) - pressureHot(vMax)) * coolT;
+        } else if (s < 0.75) {
+          vNow = vMax - (vMax - vMin) * ((s - 0.5) / 0.25);
+          pNow = pressureCold(vNow);
+        } else {
+          vNow = vMin;
+          var heatT = (s - 0.75) / 0.25;
+          pNow = pressureCold(vMin) + (pressureHot(vMin) - pressureCold(vMin)) * heatT;
+        }
+
+        pvCtx.fillStyle = "rgba(230, 74, 58, " + (0.05 + Math.min(contrast, 1.3) * 0.08) + ")";
+        pvCtx.beginPath();
+        pvCtx.rect(xFor(vMin), yFor(pressureHot(vMin)), xFor(vMax) - xFor(vMin), yFor(pressureCold(vMax)) - yFor(pressureHot(vMin)));
+        pvCtx.fill();
+
+        pvCtx.fillStyle = "#111922";
+        pvCtx.beginPath();
+        pvCtx.arc(xFor(vNow), yFor(pNow), 4.2, 0, Math.PI * 2);
+        pvCtx.fill();
+
+        pvCtx.fillStyle = "#20252b";
+        pvCtx.font = "700 11px system-ui, sans-serif";
+        pvCtx.fillText("isotermica quente", xFor(0.48), yFor(pressureHot(0.48)) - 7);
+        pvCtx.fillText("isocorica", xFor(vMax) - 50, yFor((pressureHot(vMax) + pressureCold(vMax)) / 2));
+        pvCtx.fillText("isotermica fria", xFor(0.46), yFor(pressureCold(0.46)) + 14);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        var dt = Math.min(clock.getDelta(), 0.05);
+        var contrast = getThermalContrast();
+        var effectiveSpeed = speed * (0.35 + contrast * 0.65);
+        var effectiveAmplitude = capAmplitude * THREE.MathUtils.clamp(0.52 + contrast * 0.42, 0.48, 1.2);
+        if (playing) {
+          theta += dt * effectiveSpeed * Math.PI * 2;
+        }
+
+        var power = Math.sin(theta);
+        var displacer = -Math.cos(theta);
+        var pressure = 0.5 + power * 0.5 * THREE.MathUtils.clamp(0.55 + contrast * 0.35, 0.45, 1.1);
+        var capY = capBaseY + effectiveAmplitude * power;
+        var balloonY = chamberTop + 0.055 + effectiveAmplitude * power * 0.5;
+        var displacerY = displacerCenter + displacerAmplitude * displacer;
+        var flamePulse = 1 + Math.sin(theta * 7.2) * 0.055 + Math.sin(theta * 3.1) * 0.035;
+        var heatBias = (1 - displacer) * 0.5 * heatLevel;
+        var coolBias = (1 + displacer) * 0.5 * coldLevel;
+        var waterY = coldSinkY - coldSinkH * 0.34 + coldLevel * coldSinkH * 0.62;
+
+        warmLight.intensity = 0.75 + heatLevel * 0.95 + heatBias * 0.7 + Math.sin(theta * 8.1) * 0.08;
+
+        dynamic.flame.scale.set(0.82 + heatLevel * 0.18 + flamePulse * 0.08, flamePulse * (0.78 + heatLevel * 0.24), 0.82 + heatLevel * 0.16 + flamePulse * 0.05);
+        dynamic.flame.rotation.z = Math.sin(theta * 5.4) * 0.05;
+        dynamic.flame.rotation.x = Math.cos(theta * 4.8) * 0.035;
+
+        displacerGroup.position.y = displacerY;
+        displacerGroup.rotation.y += dt * (playing ? effectiveSpeed * 1.2 : 0.12);
+        displacerGroup.rotation.z = Math.sin(theta * 1.2) * 0.08;
+
+        balloonGroup.position.y = balloonY;
+        dynamic.balloonMembrane.scale.y = 0.075 + pressure * 0.105 + contrast * 0.025;
+        dynamic.balloonMembrane.scale.x = 0.98 + pressure * 0.05 + contrast * 0.012;
+        dynamic.balloonMembrane.scale.z = 0.98 + pressure * 0.05 + contrast * 0.012;
+        dynamic.balloonRim.position.y = -0.06 - pressure * 0.02;
+
+        capGroup.position.y = capY;
+        capGroup.rotation.z = Math.sin(theta) * 0.018;
+
+        var zLeft = -0.24;
+        var zRight = 0.24;
+        var rodBottomLeft = new THREE.Vector3(0, capY + 0.05, zLeft);
+        var rodBottomRight = new THREE.Vector3(0, capY + 0.05, zRight);
+        var yokeY = capY + 0.72;
+        var yokeLeft = new THREE.Vector3(0.04, yokeY, zLeft);
+        var yokeRight = new THREE.Vector3(0.04, yokeY, zRight);
+        var crankCenter = new THREE.Vector3(shaftX, shaftY, 0);
+        var pinCenter = new THREE.Vector3(
+          shaftX,
+          shaftY + crankRadius * Math.sin(theta),
+          crankRadius * Math.cos(theta)
+        );
+        var pinLeft = pinCenter.clone().add(new THREE.Vector3(0, 0, zLeft));
+        var pinRight = pinCenter.clone().add(new THREE.Vector3(0, 0, zRight));
+
+        updateRod(dynamic.verticalRods[0], rodBottomLeft, yokeLeft);
+        updateRod(dynamic.verticalRods[1], rodBottomRight, yokeRight);
+        updateRod(dynamic.connectingRods[0], yokeLeft, pinLeft);
+        updateRod(dynamic.connectingRods[1], yokeRight, pinRight);
+        updateRod(dynamic.yokeBar, yokeLeft, yokeRight);
+        updateRod(dynamic.verticalRodHits[0], rodBottomLeft, yokeLeft);
+        updateRod(dynamic.verticalRodHits[1], rodBottomRight, yokeRight);
+        updateRod(dynamic.connectingRodHits[0], yokeLeft, pinLeft);
+        updateRod(dynamic.connectingRodHits[1], yokeRight, pinRight);
+        updateRod(dynamic.yokeHit, yokeLeft, yokeRight);
+
+        dynamic.jointSpheres[0].position.copy(yokeLeft);
+        dynamic.jointSpheres[1].position.copy(yokeRight);
+        dynamic.jointSpheres[2].position.copy(pinLeft);
+        dynamic.jointSpheres[3].position.copy(pinRight);
+
+        updateRod(dynamic.axle, new THREE.Vector3(chamberR + 0.18, shaftY, 0), new THREE.Vector3(2.62, shaftY, 0));
+        updateRod(dynamic.crankArm, crankCenter, pinCenter);
+        updateRod(dynamic.crankPin, pinLeft, pinRight);
+        updateRod(
+          dynamic.crankCounter,
+          crankCenter,
+          new THREE.Vector3(shaftX, shaftY - crankRadius * 0.66 * Math.sin(theta), -crankRadius * 0.66 * Math.cos(theta))
+        );
+        updateRod(dynamic.axleHit, new THREE.Vector3(chamberR + 0.18, shaftY, 0), new THREE.Vector3(2.62, shaftY, 0));
+        updateRod(dynamic.crankArmHit, crankCenter, pinCenter);
+        updateRod(dynamic.crankPinHit, pinLeft, pinRight);
+        updateRod(
+          dynamic.crankCounterHit,
+          crankCenter,
+          new THREE.Vector3(shaftX, shaftY - crankRadius * 0.66 * Math.sin(theta), -crankRadius * 0.66 * Math.cos(theta))
+        );
+
+        flywheelGroup.rotation.x = theta;
+
+        updateRod(dynamic.nylon, new THREE.Vector3(0, capY + 0.18, 0), new THREE.Vector3(0, displacerY + 0.22, 0));
+
+        dynamic.coldWaterSurface.position.y = waterY;
+        dynamic.coldWaterLine.position.y = waterY + 0.004;
+        dynamic.innerWaterLine.position.y = waterY + 0.005;
+        dynamic.coldWaterSurface.material.opacity = 0.24 + coldLevel * 0.38;
+        dynamic.coldMist.material.opacity = 0.04 + coolBias * 0.17;
+        dynamic.coldMist.scale.set(0.88 + coldLevel * 0.12, 1, 0.88 + coldLevel * 0.12);
+
+        dynamic.hotAir.material.opacity = 0.05 + heatBias * 0.18;
+        dynamic.coolAir.material.opacity = 0.04 + coolBias * 0.18;
+        dynamic.heatGlow.material.opacity = 0.12 + heatBias * 0.22;
+        dynamic.heatGlow.scale.set(0.92 + heatBias * 0.18, 1, 0.92 + heatBias * 0.18);
+
+        setPhase(getPhase(theta));
+        drawPvGraph(theta, contrast);
+        if (selectedRoot) {
+          highlight.setFromObject(selectedRoot);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+    }
+  </script>
+</body>
+</html>
